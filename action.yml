@@ -1,0 +1,52 @@
+name: 'Magento PHP QA'
+description: 'Install Composer dependencies (with Magento Marketplace auth) and run PHPStan, PHP-CS-Fixer, or PHPUnit for a Magento 2 module'
+author: 'mohaelmrabet'
+
+inputs:
+  command:
+    description: 'Which check to run: phpstan, cs-fixer, phpunit, or install-only'
+    required: true
+  composer-auth:
+    description: 'Value for the COMPOSER_AUTH env var, JSON-encoded (pass secrets.COMPOSER_AUTH from the caller workflow)'
+    required: false
+    default: ''
+  working-directory:
+    description: 'Directory containing composer.json'
+    required: false
+    default: '.'
+  phpunit-path:
+    description: 'Path passed to phpunit when command is phpunit'
+    required: false
+    default: './src/Test/Unit'
+  composer-install-args:
+    description: 'Extra arguments appended to the composer install command'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install dependencies
+      shell: sh
+      working-directory: ${{ inputs.working-directory }}
+      run: composer install --no-progress --no-interaction --prefer-dist ${{ inputs.composer-install-args }}
+      env:
+        COMPOSER_AUTH: ${{ inputs.composer-auth }}
+
+    - name: Run PHPStan
+      if: inputs.command == 'phpstan'
+      shell: sh
+      working-directory: ${{ inputs.working-directory }}
+      run: vendor/bin/phpstan analyse --no-progress
+
+    - name: Run PHP-CS-Fixer
+      if: inputs.command == 'cs-fixer'
+      shell: sh
+      working-directory: ${{ inputs.working-directory }}
+      run: vendor/bin/php-cs-fixer fix --show-progress=none --dry-run --diff
+
+    - name: Run PHPUnit
+      if: inputs.command == 'phpunit'
+      shell: sh
+      working-directory: ${{ inputs.working-directory }}
+      run: vendor/bin/phpunit ${{ inputs.phpunit-path }}
